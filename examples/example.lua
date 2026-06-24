@@ -29,7 +29,6 @@ local Window = Library:CreateWindow({
 local HomeTab = Window:CreateTab({ Name = "Home" })
 local ControlsTab = Window:CreateTab({ Name = "Controls" })
 local FlyTab = Window:CreateTab({ Name = "Fly Demo" })
-local SettingsTab = Window:CreateTab({ Name = "Settings" })
 
 local Welcome = HomeTab:CreateSection({ Name = "Welcome" })
 local Status = HomeTab:CreateSection({ Name = "Status" })
@@ -198,65 +197,8 @@ FlyStatus:CreateButton({
     end
 })
 
-local Theme = SettingsTab:CreateSection({ Name = "Theme" })
-local Config = SettingsTab:CreateSection({ Name = "Config" })
-local Keys = SettingsTab:CreateSection({ Name = "Keybinds" })
-
-Theme:CreateDropdown({
-    Name = "Theme preset",
-    Flag = "ThemePreset",
-    Options = { "Dark", "Emerald", "Slate", "Midnight", "Rose", "Amber", "Aqua", "Mono" },
-    Default = "Dark",
-    Callback = function(Value)
-        Library:SetTheme(Value)
-        Library:Notify({
-            Title = "Theme",
-            Content = "Theme changed to " .. tostring(Value),
-            Duration = 3
-        })
-    end
-})
-
-Theme:CreateColorPicker({
-    Name = "Sample color",
-    Flag = "SampleColor",
-    Default = Color3.fromRGB(147, 112, 255),
-    Callback = function(Color)
-        print("Sample color:", Color.R, Color.G, Color.B)
-    end
-})
-
-Config:CreateButton({
-    Name = "Save Config",
-    Callback = function()
-        Library:SaveConfigNow()
-        Library:Notify({
-            Title = "Saved",
-            Content = "Configuration saved.",
-            Duration = 3
-        })
-    end
-})
-
-Config:CreateButton({
-    Name = "Print Executor",
-    Callback = function()
-        local Name, Version = identifyexecutor()
-        print("Executor:", Name, Version)
-    end
-})
-
-Keys:CreateKeybind({
-    Name = "Toggle UI",
-    Flag = "ToggleUI",
-    Default = "RightShift",
-    Callback = function()
-        Library:Toggle()
-    end
-})
-
 Library:Notify({
     Title = "Example Loaded",
-    Content = "Press RightShift to toggle the UI.",
+    Content = "Use the Customization tab for themes and config.",
     Duration = 5
 })

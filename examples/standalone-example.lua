@@ -183,6 +183,14 @@ local function tableToColor(value, fallback)
     return fallback
 end
 
+local function colorScale(color, amount)
+    return Color3.new(
+        clamp(color.R * amount, 0, 1),
+        clamp(color.G * amount, 0, 1),
+        clamp(color.B * amount, 0, 1)
+    )
+end
+
 local Fonts = Drawing.Fonts or {}
 local FONT_UI = Fonts.System or Fonts.UI
 local FONT_BOLD = Fonts.SystemBold or FONT_UI
@@ -365,6 +373,8 @@ Polarize.Themes = {
         Black = rgb(4, 4, 5),
     },
 }
+
+local THEME_OPTIONS = { "Dark", "Emerald", "Slate", "Midnight", "Rose", "Amber", "Aqua", "Mono" }
 
 local KEY_CODES = {
     Backspace = 0x08,
@@ -604,6 +614,17 @@ function Polarize.new(options)
 
     self:_refreshServices()
     self:LoadConfig()
+
+    local savedTheme = self:_getConfigValue("__PolarizeTheme", self.ThemeName)
+    if Polarize.Themes[savedTheme] then
+        self:SetTheme(savedTheme, true)
+    end
+
+    local savedAccent = tableToColor(self:_getConfigValue("__PolarizeAccent", nil), nil)
+    if savedAccent then
+        self:SetAccent(savedAccent, true)
+    end
+
     self:_startRenderLoop()
 
     _G.Polarize = Polarize
@@ -959,10 +980,22 @@ function Polarize:SaveConfigNow()
     return writeOk
 end
 
-function Polarize:SetTheme(themeName)
+function Polarize:SetTheme(themeName, deferSave)
     if Polarize.Themes[themeName] then
         self.ThemeName = themeName
         self.Theme = copyTable(Polarize.Themes[themeName])
+        self:_setConfigValue("__PolarizeTheme", themeName, deferSave == true and false or true)
+    end
+
+    return self
+end
+
+function Polarize:SetAccent(color, deferSave)
+    if color and color.R and color.G and color.B then
+        self.Theme.Accent = color
+        self.Theme.AccentDim = colorScale(color, 0.64)
+        self.Theme.AccentSoft = colorScale(color, 0.36)
+        self:_setConfigValue("__PolarizeAccent", colorToTable(color), deferSave == true and false or true)
     end
 
     return self
@@ -1017,6 +1050,7 @@ function Polarize:CreateWindow(options)
     }, Window)
 
     window:_createDrawings()
+    window:_createCustomizationTab()
     table.insert(self.Windows, window)
     return window
 end
@@ -1301,13 +1335,16 @@ function Window:CreateTab(options)
         Sections = {},
         Scroll = 0,
         MaxScroll = 0,
+        Locked = options.Locked == true,
+        Internal = options.Internal == true,
         Objects = {},
     }, Tab)
 
     tab:_createDrawings()
     table.insert(self.Tabs, tab)
 
-    if not self.ActiveTab then
+    local shouldSelect = options.AutoSelect ~= false
+    if shouldSelect and (not self.ActiveTab or (self.ActiveTab == self.CustomizationTab and not tab.Locked)) then
         self.ActiveTab = tab
     end
 
@@ -1326,6 +1363,170 @@ function Window:_hideContent()
 
         for _, section in ipairs(tab.Sections) do
             section:_hide()
+        end
+    end
+end
+
+function Window:_createCustomizationTab()
+    if self.CustomizationTab then
+        return self.CustomizationTab
+    end
+
+    local library = self.Library
+    local tab = self:CreateTab({
+        Name = "Customization",
+        Locked = true,
+        Internal = true,
+        AutoSelect = false,
+    })
+
+    self.CustomizationTab = tab
+    if not self.ActiveTab then
+        self.ActiveTab = tab
+    end
+
+    local themeSection = tab:CreateSection({ Name = "Theme" })
+    local layoutSection = tab:CreateSection({ Name = "Window" })
+    local privacySection = tab:CreateSection({ Name = "Privacy" })
+    local configSection = tab:CreateSection({ Name = "Config" })
+    local accentPicker
+
+    themeSection:CreateDropdown({
+        Name = "Theme preset",
+        Flag = "__PolarizeTheme",
+        Options = THEME_OPTIONS,
+        Default = library.ThemeName,
+        Callback = function(value)
+            library:SetTheme(value)
+            local accent = library.Theme.Accent
+            library:SetAccent(accent)
+
+            if accentPicker then
+                accentPicker:Set(accent, true, true)
+            end
+
+            library:Notify({
+                Title = "theme",
+                Content = "changed to " .. tostring(value),
+                Duration = 3,
+            })
+        end,
+    })
+
+    accentPicker = themeSection:CreateColorPicker({
+        Name = "Accent color",
+        Flag = "__PolarizeAccent",
+        Default = library.Theme.Accent,
+        Callback = function(color)
+            library:SetAccent(color)
+        end,
+    })
+
+    local widthSlider = layoutSection:CreateSlider({
+        Name = "Window width",
+        Flag = "__PolarizeWindowWidth_" .. sanitizeName(self.Title),
+        Min = 360,
+        Max = 940,
+        Default = self.Size.X,
+        Increment = 10,
+        Callback = function(value)
+            self.Size = vec2(value, self.Size.Y)
+        end,
+    })
+
+    local heightSlider = layoutSection:CreateSlider({
+        Name = "Window height",
+        Flag = "__PolarizeWindowHeight_" .. sanitizeName(self.Title),
+        Min = 320,
+        Max = 720,
+        Default = self.Size.Y,
+        Increment = 10,
+        Callback = function(value)
+            self.Size = vec2(self.Size.X, value)
+        end,
+    })
+
+    self.Size = vec2(widthSlider:Get(), heightSlider:Get())
+
+    local hideUserToggle = privacySection:CreateToggle({
+        Name = "Hide username",
+        Flag = "__PolarizeHideUser",
+        Default = userHidden(),
+        Callback = function(value)
+            _G.hideuser = value == true
+        end,
+    })
+
+    _G.hideuser = hideUserToggle:Get() == true
+
+    configSection:CreateButton({
+        Name = "Save config",
+        Callback = function()
+            library:SaveConfigNow()
+            library:Notify({
+                Title = "saved",
+                Content = "configuration saved",
+                Duration = 3,
+            })
+        end,
+    })
+
+    configSection:CreateParagraph({
+        Title = "built in",
+        Content = "this tab belongs to polarize and stays attached to every window.",
+    })
+
+    return tab
+end
+
+function Window:_ensureCustomizationTab()
+    if not self.CustomizationTab then
+        self:_createCustomizationTab()
+    end
+
+    local customization = self.CustomizationTab
+    local kept = {}
+    local found = false
+    local activeFound = false
+
+    for _, tab in ipairs(self.Tabs) do
+        local duplicateCustomization = tab ~= customization and tab.Locked and tab.Internal and tab.Name == "Customization"
+        local keptTab = false
+
+        if tab == customization then
+            found = true
+            keptTab = true
+        elseif duplicateCustomization then
+            tab:_hide()
+        else
+            table.insert(kept, tab)
+            keptTab = true
+        end
+
+        if keptTab and tab == self.ActiveTab then
+            activeFound = true
+        end
+    end
+
+    table.insert(kept, customization)
+    self.Tabs = kept
+
+    if not found then
+        customization.Scroll = 0
+    end
+
+    if not activeFound then
+        self.ActiveTab = nil
+
+        for _, tab in ipairs(self.Tabs) do
+            if tab ~= customization then
+                self.ActiveTab = tab
+                break
+            end
+        end
+
+        if not self.ActiveTab then
+            self.ActiveTab = customization
         end
     end
 end
@@ -1536,6 +1737,7 @@ function Window:_render(deltaTime)
     local sidebarPosition = vec2(position.X + 10, position.Y + 68)
     local sidebarSize = vec2(sidebarWidth - 10, size.Y - 80)
     setBox(self.Sidebar, sidebarPosition, sidebarSize, theme.Sidebar, visible, 14)
+    self:_ensureCustomizationTab()
 
     local profileHeight = 54
     local profilePosition = vec2(sidebarPosition.X + 10, sidebarPosition.Y + sidebarSize.Y - profileHeight - 10)
@@ -2508,7 +2710,6 @@ local Window = Library:CreateWindow({
 local HomeTab = Window:CreateTab({ Name = "Home" })
 local ControlsTab = Window:CreateTab({ Name = "Controls" })
 local FlyTab = Window:CreateTab({ Name = "Fly Demo" })
-local SettingsTab = Window:CreateTab({ Name = "Settings" })
 
 local Welcome = HomeTab:CreateSection({ Name = "Welcome" })
 local Status = HomeTab:CreateSection({ Name = "Status" })
@@ -2677,65 +2878,8 @@ FlyStatus:CreateButton({
     end
 })
 
-local Theme = SettingsTab:CreateSection({ Name = "Theme" })
-local Config = SettingsTab:CreateSection({ Name = "Config" })
-local Keys = SettingsTab:CreateSection({ Name = "Keybinds" })
-
-Theme:CreateDropdown({
-    Name = "Theme preset",
-    Flag = "ThemePreset",
-    Options = { "Dark", "Emerald", "Slate", "Midnight", "Rose", "Amber", "Aqua", "Mono" },
-    Default = "Dark",
-    Callback = function(Value)
-        Library:SetTheme(Value)
-        Library:Notify({
-            Title = "Theme",
-            Content = "Theme changed to " .. tostring(Value),
-            Duration = 3
-        })
-    end
-})
-
-Theme:CreateColorPicker({
-    Name = "Sample color",
-    Flag = "SampleColor",
-    Default = Color3.fromRGB(147, 112, 255),
-    Callback = function(Color)
-        print("Sample color:", Color.R, Color.G, Color.B)
-    end
-})
-
-Config:CreateButton({
-    Name = "Save Config",
-    Callback = function()
-        Library:SaveConfigNow()
-        Library:Notify({
-            Title = "Saved",
-            Content = "Configuration saved.",
-            Duration = 3
-        })
-    end
-})
-
-Config:CreateButton({
-    Name = "Print Executor",
-    Callback = function()
-        local Name, Version = identifyexecutor()
-        print("Executor:", Name, Version)
-    end
-})
-
-Keys:CreateKeybind({
-    Name = "Toggle UI",
-    Flag = "ToggleUI",
-    Default = "RightShift",
-    Callback = function()
-        Library:Toggle()
-    end
-})
-
 Library:Notify({
     Title = "Example Loaded",
-    Content = "Press RightShift to toggle the UI.",
+    Content = "Use the Customization tab for themes and config.",
     Duration = 5
 })

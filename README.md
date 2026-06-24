@@ -127,6 +127,8 @@ the sidebar footer shows the local player's `Name`. set `_G.hideuser = true` bef
 
 click the sidebar footer to open the profile stats view. it shows user, handle, position, velocity speed, vertical velocity, health, max health, and place id. direct `WalkSpeed` and `JumpPower` are not used because they are not listed in the matcha docs.
 
+every window gets a locked `Customization` tab. it stays pinned to the end of the sidebar and gets restored if something removes it from `Window.Tabs`. it includes theme presets, accent color, window size sliders, the hide-username toggle, and a config save button.
+
 ## tabs and sections
 
 ```lua
@@ -295,7 +297,10 @@ Library:SetTheme("Rose")
 Library:SetTheme("Amber")
 Library:SetTheme("Aqua")
 Library:SetTheme("Mono")
+Library:SetAccent(Color3.fromRGB(147, 112, 255))
 ```
+
+the built-in `Customization` tab calls these for you. theme and accent choices are stored in the config when `SaveConfig` is enabled.
 
 ## useful methods
 
