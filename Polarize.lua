@@ -118,6 +118,78 @@ local function hiddenName()
     return "hidden user", "@private"
 end
 
+local function profileDebug(...)
+    if rawget(_G, "PolarizeDebugProfile") == true then
+        print("[Polarize profile]", ...)
+    end
+end
+
+local function looksLikeImage(data)
+    if type(data) ~= "string" or data == "" then
+        return false
+    end
+
+    local a, b, c, d = string.byte(data, 1, 4)
+
+    if a == 137 and b == 80 and c == 78 and d == 71 then
+        return true
+    end
+
+    if a == 255 and b == 216 then
+        return true
+    end
+
+    if a == 71 and b == 73 and c == 70 then
+        return true
+    end
+
+    if a == 82 and b == 73 and c == 70 and d == 70 then
+        return true
+    end
+
+    return false
+end
+
+local function requestGet(url)
+    local ok, result = pcall(function()
+        return httpget(url)
+    end)
+
+    if ok and type(result) == "string" and result ~= "" then
+        return result
+    end
+
+    local gameOk, gameResult = pcall(function()
+        return game:HttpGet(url)
+    end)
+
+    if gameOk and type(gameResult) == "string" and gameResult ~= "" then
+        return gameResult
+    end
+
+    return ""
+end
+
+local function requestPost(url, body, contentType)
+    local ok, result = pcall(function()
+        return httppost(url, body, contentType)
+    end)
+
+    if ok and type(result) == "string" and result ~= "" then
+        return result
+    end
+
+    local gameOk, gameResult = pcall(function()
+        return game:HttpPost(url, body, contentType)
+    end)
+
+    if gameOk and type(gameResult) == "string" and gameResult ~= "" then
+        return gameResult
+    end
+
+    return ""
+end
+
 local function displayInitial(name)
     name = tostring(name or "?")
 
@@ -595,6 +667,7 @@ function Polarize.new(options)
     self.FocusedTextbox = nil
     self.ProfileImageData = nil
     self.ProfileImageTried = false
+    self.ProfileImageAttempts = 0
     self.ProfileImageUser = nil
 
     local themeName = options.Theme or "Dark"
@@ -679,20 +752,28 @@ function Polarize:_getUsername()
 end
 
 function Polarize:_requestProfileImage()
-    if self.ProfileImageTried or userHidden() then
-        return
+    if self.ProfileImageData or userHidden() then
+        return true
     end
 
-    self.ProfileImageTried = true
+    if self.ProfileImageAttempts >= 6 then
+        self.ProfileImageTried = true
+        profileDebug("stopped after attempts")
+        return true
+    end
+
+    self.ProfileImageAttempts = self.ProfileImageAttempts + 1
     self:_refreshServices()
 
     if not self._httpService or not self._players or not self._players.LocalPlayer then
-        return
+        profileDebug("missing service or local player")
+        return false
     end
 
     local username = self._players.LocalPlayer.Name
     if not username or username == "" then
-        return
+        profileDebug("missing username")
+        return false
     end
 
     local bodyOk, body = pcall(function()
@@ -703,15 +784,14 @@ function Polarize:_requestProfileImage()
     end)
 
     if not bodyOk then
-        return
+        profileDebug("json encode failed")
+        return false
     end
 
-    local usersRequestOk, usersRaw = pcall(function()
-        return httppost("https://users.roblox.com/v1/usernames/users", body, "application/json")
-    end)
-
-    if not usersRequestOk or usersRaw == "" then
-        return
+    local usersRaw = requestPost("https://users.roblox.com/v1/usernames/users", body, "application/json")
+    if usersRaw == "" then
+        profileDebug("username lookup empty")
+        return false
     end
 
     local usersOk, users = pcall(function()
@@ -719,16 +799,15 @@ function Polarize:_requestProfileImage()
     end)
 
     if not usersOk or type(users) ~= "table" or type(users.data) ~= "table" or not users.data[1] or not users.data[1].id then
-        return
+        profileDebug("username lookup decode failed")
+        return false
     end
 
     local userId = tostring(users.data[1].id)
-    local thumbRequestOk, thumbRaw = pcall(function()
-        return httpget("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=" .. userId .. "&size=48x48&format=Png&isCircular=true")
-    end)
-
-    if not thumbRequestOk or thumbRaw == "" then
-        return
+    local thumbRaw = requestGet("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=" .. userId .. "&size=48x48&format=Png&isCircular=true")
+    if thumbRaw == "" then
+        profileDebug("thumbnail lookup empty")
+        return false
     end
 
     local thumbOk, thumb = pcall(function()
@@ -736,25 +815,42 @@ function Polarize:_requestProfileImage()
     end)
 
     if not thumbOk or type(thumb) ~= "table" or type(thumb.data) ~= "table" or not thumb.data[1] or not thumb.data[1].imageUrl then
-        return
+        profileDebug("thumbnail decode failed")
+        return false
     end
 
-    local imageRequestOk, imageData = pcall(function()
-        return httpget(tostring(thumb.data[1].imageUrl))
-    end)
+    local imageData = requestGet(tostring(thumb.data[1].imageUrl))
 
-    if not imageRequestOk or imageData == "" then
-        return
+    if imageData == "" or not looksLikeImage(imageData) then
+        local direct = requestGet("https://www.roblox.com/headshot-thumbnail/image?userId=" .. userId .. "&width=48&height=48&format=png")
+
+        if direct ~= "" and looksLikeImage(direct) then
+            imageData = direct
+        else
+            profileDebug("image data invalid")
+            return false
+        end
     end
 
     self.ProfileImageData = imageData
     self.ProfileImageUser = username
+    profileDebug("loaded", username, userId)
+    return true
 end
 
 function Polarize:_startProfileImageFetch()
     task.spawn(function()
-        task.wait(0.1)
-        self:_requestProfileImage()
+        for index = 1, 6 do
+            if self.Destroyed then
+                return
+            end
+
+            if self:_requestProfileImage() then
+                return
+            end
+
+            task.wait(0.75)
+        end
     end)
 end
 
@@ -1281,12 +1377,12 @@ function Window:_createDrawings()
     self.CloseIconB = self:_new("Line", { Visible = false })
     self.ScrollTrack = self:_new("Square", { Visible = false })
     self.ScrollThumb = self:_new("Square", { Visible = false })
-    self.ProfileCard = self:_new("Square", { Visible = false })
-    self.ProfileAvatar = self:_new("Square", { Visible = false })
-    self.ProfileImage = self:_new("Image", { Visible = false })
-    self.ProfileInitial = self:_new("Text", { Visible = false })
-    self.ProfileName = self:_new("Text", { Visible = false })
-    self.ProfileHandle = self:_new("Text", { Visible = false })
+    self.ProfileCard = self:_new("Square", { Visible = false, ZIndex = 20 })
+    self.ProfileAvatar = self:_new("Square", { Visible = false, ZIndex = 21 })
+    self.ProfileImage = self:_new("Image", { Visible = false, ZIndex = 22 })
+    self.ProfileInitial = self:_new("Text", { Visible = false, ZIndex = 23 })
+    self.ProfileName = self:_new("Text", { Visible = false, ZIndex = 23 })
+    self.ProfileHandle = self:_new("Text", { Visible = false, ZIndex = 23 })
 end
 
 function Window:CreateTab(options)

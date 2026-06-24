@@ -125,6 +125,12 @@ if a tab is taller than the window, drag the small scrollbar on the right side o
 
 the sidebar footer shows the local player's `Name` and tries to pull the avatar headshot through roblox's public web endpoints. set `_G.hideuser = true` before loading polarize to show `hidden user` and `@private` instead. when hidden, the avatar image is not requested.
 
+if the avatar does not show, enable profile debug before loading:
+
+```lua
+_G.PolarizeDebugProfile = true
+```
+
 ## tabs and sections
 
 ```lua
