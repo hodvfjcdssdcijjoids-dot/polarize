@@ -118,78 +118,6 @@ local function hiddenName()
     return "hidden user", "@private"
 end
 
-local function profileDebug(...)
-    if rawget(_G, "PolarizeDebugProfile") == true then
-        print("[Polarize profile]", ...)
-    end
-end
-
-local function looksLikeImage(data)
-    if type(data) ~= "string" or data == "" then
-        return false
-    end
-
-    local a, b, c, d = string.byte(data, 1, 4)
-
-    if a == 137 and b == 80 and c == 78 and d == 71 then
-        return true
-    end
-
-    if a == 255 and b == 216 then
-        return true
-    end
-
-    if a == 71 and b == 73 and c == 70 then
-        return true
-    end
-
-    if a == 82 and b == 73 and c == 70 and d == 70 then
-        return true
-    end
-
-    return false
-end
-
-local function requestGet(url)
-    local ok, result = pcall(function()
-        return httpget(url)
-    end)
-
-    if ok and type(result) == "string" and result ~= "" then
-        return result
-    end
-
-    local gameOk, gameResult = pcall(function()
-        return game:HttpGet(url)
-    end)
-
-    if gameOk and type(gameResult) == "string" and gameResult ~= "" then
-        return gameResult
-    end
-
-    return ""
-end
-
-local function requestPost(url, body, contentType)
-    local ok, result = pcall(function()
-        return httppost(url, body, contentType)
-    end)
-
-    if ok and type(result) == "string" and result ~= "" then
-        return result
-    end
-
-    local gameOk, gameResult = pcall(function()
-        return game:HttpPost(url, body, contentType)
-    end)
-
-    if gameOk and type(gameResult) == "string" and gameResult ~= "" then
-        return gameResult
-    end
-
-    return ""
-end
-
 local function displayInitial(name)
     name = tostring(name or "?")
 
@@ -623,21 +551,6 @@ local function setLine(object, from, to, color, visible, thickness)
     safeSet(object, "Thickness", thickness or 2)
 end
 
-local function setImage(object, data, position, size, visible, rounding)
-    if data then
-        safeSet(object, "Data", data)
-    end
-
-    safeSet(object, "Position", position)
-    safeSet(object, "Size", size)
-    safeSet(object, "Visible", visible)
-    safeSet(object, "Transparency", 1)
-
-    if rounding then
-        safeSet(object, "Rounding", rounding)
-    end
-end
-
 local function hideObjects(list)
     for _, object in ipairs(list or {}) do
         safeSet(object, "Visible", false)
@@ -665,10 +578,6 @@ function Polarize.new(options)
     self.MousePressed = false
     self.MouseReleased = false
     self.FocusedTextbox = nil
-    self.ProfileImageData = nil
-    self.ProfileImageTried = false
-    self.ProfileImageAttempts = 0
-    self.ProfileImageUser = nil
 
     local themeName = options.Theme or "Dark"
     self.ThemeName = Polarize.Themes[themeName] and themeName or "Dark"
@@ -679,7 +588,6 @@ function Polarize.new(options)
 
     self:_refreshServices()
     self:LoadConfig()
-    self:_startProfileImageFetch()
     self:_startRenderLoop()
 
     _G.Polarize = Polarize
@@ -749,109 +657,6 @@ function Polarize:_getUsername()
     end
 
     return name, "@" .. name
-end
-
-function Polarize:_requestProfileImage()
-    if self.ProfileImageData or userHidden() then
-        return true
-    end
-
-    if self.ProfileImageAttempts >= 6 then
-        self.ProfileImageTried = true
-        profileDebug("stopped after attempts")
-        return true
-    end
-
-    self.ProfileImageAttempts = self.ProfileImageAttempts + 1
-    self:_refreshServices()
-
-    if not self._httpService or not self._players or not self._players.LocalPlayer then
-        profileDebug("missing service or local player")
-        return false
-    end
-
-    local username = self._players.LocalPlayer.Name
-    if not username or username == "" then
-        profileDebug("missing username")
-        return false
-    end
-
-    local bodyOk, body = pcall(function()
-        return self._httpService:JSONEncode({
-            usernames = { username },
-            excludeBannedUsers = false,
-        })
-    end)
-
-    if not bodyOk then
-        profileDebug("json encode failed")
-        return false
-    end
-
-    local usersRaw = requestPost("https://users.roblox.com/v1/usernames/users", body, "application/json")
-    if usersRaw == "" then
-        profileDebug("username lookup empty")
-        return false
-    end
-
-    local usersOk, users = pcall(function()
-        return self._httpService:JSONDecode(usersRaw)
-    end)
-
-    if not usersOk or type(users) ~= "table" or type(users.data) ~= "table" or not users.data[1] or not users.data[1].id then
-        profileDebug("username lookup decode failed")
-        return false
-    end
-
-    local userId = tostring(users.data[1].id)
-    local thumbRaw = requestGet("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=" .. userId .. "&size=48x48&format=Png&isCircular=true")
-    if thumbRaw == "" then
-        profileDebug("thumbnail lookup empty")
-        return false
-    end
-
-    local thumbOk, thumb = pcall(function()
-        return self._httpService:JSONDecode(thumbRaw)
-    end)
-
-    if not thumbOk or type(thumb) ~= "table" or type(thumb.data) ~= "table" or not thumb.data[1] or not thumb.data[1].imageUrl then
-        profileDebug("thumbnail decode failed")
-        return false
-    end
-
-    local imageData = requestGet(tostring(thumb.data[1].imageUrl))
-
-    if imageData == "" or not looksLikeImage(imageData) then
-        local direct = requestGet("https://www.roblox.com/headshot-thumbnail/image?userId=" .. userId .. "&width=48&height=48&format=png")
-
-        if direct ~= "" and looksLikeImage(direct) then
-            imageData = direct
-        else
-            profileDebug("image data invalid")
-            return false
-        end
-    end
-
-    self.ProfileImageData = imageData
-    self.ProfileImageUser = username
-    profileDebug("loaded", username, userId)
-    return true
-end
-
-function Polarize:_startProfileImageFetch()
-    task.spawn(function()
-        for index = 1, 6 do
-            if self.Destroyed then
-                return
-            end
-
-            if self:_requestProfileImage() then
-                return
-            end
-
-            task.wait(0.75)
-        end
-    end)
 end
 
 function Polarize:_getViewport()
@@ -1379,8 +1184,7 @@ function Window:_createDrawings()
     self.ScrollThumb = self:_new("Square", { Visible = false })
     self.ProfileCard = self:_new("Square", { Visible = false, ZIndex = 20 })
     self.ProfileAvatar = self:_new("Square", { Visible = false, ZIndex = 21 })
-    self.ProfileImage = self:_new("Image", { Visible = false, ZIndex = 22 })
-    self.ProfileInitial = self:_new("Text", { Visible = false, ZIndex = 23 })
+    self.ProfileInitial = self:_new("Text", { Visible = false, ZIndex = 22 })
     self.ProfileName = self:_new("Text", { Visible = false, ZIndex = 23 })
     self.ProfileHandle = self:_new("Text", { Visible = false, ZIndex = 23 })
 end
@@ -1497,7 +1301,6 @@ function Window:_render(deltaTime)
         safeSet(self.ScrollThumb, "Visible", false)
         safeSet(self.ProfileCard, "Visible", false)
         safeSet(self.ProfileAvatar, "Visible", false)
-        safeSet(self.ProfileImage, "Visible", false)
         safeSet(self.ProfileInitial, "Visible", false)
         safeSet(self.ProfileName, "Visible", false)
         safeSet(self.ProfileHandle, "Visible", false)
@@ -1515,12 +1318,10 @@ function Window:_render(deltaTime)
     local profileTop = profilePosition.Y - 10
     local userName, userHandle = library:_getUsername()
     local initial = userHidden() and "?" or displayInitial(userName)
-    local showImage = visible and not userHidden() and library.ProfileImageData ~= nil
 
     setBox(self.ProfileCard, profilePosition, profileSize, theme.Row, visible, 10)
     setBox(self.ProfileAvatar, vec2(profilePosition.X + 10, profilePosition.Y + 12), vec2(30, 30), theme.AccentSoft, visible, 15)
-    setImage(self.ProfileImage, library.ProfileImageData, vec2(profilePosition.X + 10, profilePosition.Y + 12), vec2(30, 30), showImage, 15)
-    setText(self.ProfileInitial, initial, vec2(profilePosition.X + 25, profilePosition.Y + 19), theme.Accent, visible and not showImage, 13, FONT_BOLD, true)
+    setText(self.ProfileInitial, initial, vec2(profilePosition.X + 25, profilePosition.Y + 18), theme.Accent, visible, 13, FONT_BOLD, true)
     setText(self.ProfileName, truncateText(userName, profileSize.X - 54, 12), vec2(profilePosition.X + 50, profilePosition.Y + 11), theme.Text, visible, 12, FONT_BOLD)
     setText(self.ProfileHandle, truncateText(userHandle, profileSize.X - 54, 11), vec2(profilePosition.X + 50, profilePosition.Y + 29), theme.Subtext, visible, 11, FONT_UI)
 

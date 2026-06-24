@@ -129,13 +129,7 @@ the layout switches to two columns when the content area is wide enough. rows th
 
 if a tab is taller than the window, drag the small scrollbar on the right side of the content area. matcha docs do not expose a mouse-wheel read function, so the scrollbar is drag-based.
 
-the sidebar footer shows the local player's `Name` and tries to pull the avatar headshot through roblox's public web endpoints. set `_G.hideuser = true` before loading polarize to show `hidden user` and `@private` instead. when hidden, the avatar image is not requested.
-
-if the avatar does not show, enable profile debug before loading:
-
-```lua
-_G.PolarizeDebugProfile = true
-```
+the sidebar footer shows the local player's `Name`. set `_G.hideuser = true` before loading polarize to show `hidden user` and `@private` instead.
 
 ## tabs and sections
 
