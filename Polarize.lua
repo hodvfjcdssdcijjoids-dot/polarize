@@ -1383,6 +1383,75 @@ function Window:_renderProfileStats(position, size, visible)
     end
 end
 
+function Window:_ensureContentVisible(screenY, height)
+    local tab = self.ActiveTab
+    local topY = self._contentTop
+    local bottomY = self._contentBottom
+
+    if not tab or not topY or not bottomY then
+        return false
+    end
+
+    local maxScroll = tab.MaxScroll or 0
+    if maxScroll <= 0 then
+        return false
+    end
+
+    local viewHeight = max(0, bottomY - topY - 8)
+    height = min(height or 0, viewHeight)
+
+    local scroll = tab.Scroll or 0
+    local nextScroll = scroll
+    local paddedTop = topY + 4
+    local paddedBottom = bottomY - 8
+
+    if screenY < paddedTop then
+        nextScroll = scroll - (paddedTop - screenY)
+    elseif screenY + height > paddedBottom then
+        nextScroll = scroll + ((screenY + height) - paddedBottom)
+    end
+
+    nextScroll = clamp(nextScroll, 0, maxScroll)
+
+    if nextScroll ~= scroll then
+        tab.Scroll = nextScroll
+        return true
+    end
+
+    return false
+end
+
+function Window:_keepExpandedControlsVisible(layouts, contentY)
+    local activeTab = self.ActiveTab
+
+    if not activeTab then
+        return
+    end
+
+    for _ = 1, 2 do
+        local oldScroll = activeTab.Scroll or 0
+
+        for _, layout in ipairs(layouts) do
+            local sectionY = contentY + layout.Offset - (activeTab.Scroll or 0)
+            local y = sectionY + 34
+
+            for _, element in ipairs(layout.Section.Elements) do
+                local elementHeight = element:_getHeight()
+
+                if element.Expanded then
+                    self:_ensureContentVisible(y, elementHeight)
+                end
+
+                y = y + elementHeight + 8
+            end
+        end
+
+        if (activeTab.Scroll or 0) == oldScroll then
+            break
+        end
+    end
+end
+
 function Window:_render(deltaTime)
     local library = self.Library
     local theme = library.Theme
@@ -1510,6 +1579,9 @@ function Window:_render(deltaTime)
     local layouts = {}
     local yOffsets = { 0, 0 }
 
+    self._contentTop = contentY
+    self._contentBottom = contentBottom
+
     if self.ProfileOpen then
         for _, tab in ipairs(self.Tabs) do
             for _, section in ipairs(tab.Sections) do
@@ -1552,6 +1624,7 @@ function Window:_render(deltaTime)
     if activeTab then
         activeTab.MaxScroll = max(0, contentHeight - viewHeight)
         activeTab.Scroll = clamp(activeTab.Scroll or 0, 0, activeTab.MaxScroll)
+        self:_keepExpandedControlsVisible(layouts, contentY)
     end
 
     local hasScroll = activeTab and activeTab.MaxScroll > 0
@@ -2214,6 +2287,9 @@ function Element:_renderDropdown(position, width, visible)
 
     if library.MousePressed and hovered then
         self.Expanded = not self.Expanded
+        if self.Expanded then
+            self.Window:_ensureContentVisible(position.Y, self:_getHeight())
+        end
     elseif library.MousePressed and self.Expanded then
         local fullSize = vec2(width, self:_getHeight())
         if not pointInRect(library.MousePosition, position, fullSize) then
@@ -2343,7 +2419,12 @@ function Element:_renderColorPicker(position, width, visible)
 
     if library.MousePressed and hovered then
         self.Expanded = not self.Expanded
+        if self.Expanded then
+            self.Window:_ensureContentVisible(position.Y, self:_getHeight())
+        end
     end
+
+    size = vec2(width, self:_getHeight())
 
     setBox(self.Row, position, size, hovered and theme.RowHover or theme.Row, visible, 10)
     setText(self.Label, truncateText(self.Name, width - 74, 13), vec2(position.X + 14, position.Y + 15), theme.Subtext, visible, 13, FONT_UI)

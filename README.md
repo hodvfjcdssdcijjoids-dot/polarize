@@ -25,9 +25,7 @@ examples/standalone-example.lua
 load the library:
 
 ```lua
-local raw = httpget("https://api.github.com/repos/hodvfjcdssdcijjoids-dot/polarize/contents/Polarize.lua?ref=main")
-local data = game:GetService("HttpService"):JSONDecode(raw)
-loadstring(base64decode((data.content or ""):gsub("%s", "")))()
+loadstring(httpget("https://github.com/hodvfjcdssdcijjoids-dot/polarize/raw/refs/heads/main/Polarize.lua"))()
 local Polarize = _G.Polarize
 ```
 
@@ -35,18 +33,14 @@ load the library and open the built-in demo:
 
 ```lua
 _G.Polarize_AutoRunDemo = true
-local raw = httpget("https://api.github.com/repos/hodvfjcdssdcijjoids-dot/polarize/contents/Polarize.lua?ref=main")
-local data = game:GetService("HttpService"):JSONDecode(raw)
-loadstring(base64decode((data.content or ""):gsub("%s", "")))()
+loadstring(httpget("https://github.com/hodvfjcdssdcijjoids-dot/polarize/raw/refs/heads/main/Polarize.lua"))()
 ```
 
 hide the username in the sidebar:
 
 ```lua
 _G.hideuser = true
-local raw = httpget("https://api.github.com/repos/hodvfjcdssdcijjoids-dot/polarize/contents/Polarize.lua?ref=main")
-local data = game:GetService("HttpService"):JSONDecode(raw)
-loadstring(base64decode((data.content or ""):gsub("%s", "")))()
+loadstring(httpget("https://github.com/hodvfjcdssdcijjoids-dot/polarize/raw/refs/heads/main/Polarize.lua"))()
 ```
 
 ## quick start
@@ -125,7 +119,7 @@ local Window = Library:CreateWindow({
 
 windows can be dragged. the top-right buttons hide or minimize the window.
 
-the layout switches to two columns when the content area is wide enough. rows that would draw below the bottom of the window are hidden, because drawing objects do not have a real clipping parent.
+the layout switches to two columns when the content area is wide enough. rows outside the visible area stay hidden, and open dropdowns/color pickers scroll themselves back into view instead of dropping off the window.
 
 if a tab is taller than the window, drag the small scrollbar on the right side of the content area. matcha docs do not expose a mouse-wheel read function, so the scrollbar is drag-based.
 
