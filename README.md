@@ -36,6 +36,13 @@ _G.Polarize_AutoRunDemo = true
 loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/polarize/main/Polarize.lua"))()
 ```
 
+hide the username in the sidebar:
+
+```lua
+_G.hideuser = true
+loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/polarize/main/Polarize.lua"))()
+```
+
 ## quick start
 
 if you run the library by itself, it only loads the ui system. it will not show a window until you create one.
@@ -113,6 +120,8 @@ local Window = Library:CreateWindow({
 windows can be dragged. the top-right buttons hide or minimize the window.
 
 the layout switches to two columns when the content area is wide enough. rows that would draw below the bottom of the window are hidden, because drawing objects do not have a real clipping parent.
+
+the sidebar footer shows the local player's `Name`. set `_G.hideuser = true` before loading polarize to show `hidden user` and `@private` instead.
 
 ## tabs and sections
 

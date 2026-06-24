@@ -101,6 +101,33 @@ local function sanitizeName(text)
     return text
 end
 
+local function userHidden()
+    if rawget(_G, "hideuser") == true or rawget(_G, "HideUser") == true or rawget(_G, "PolarizeHideUser") == true then
+        return true
+    end
+
+    local lowerGlobal = rawget(_G, "_g")
+    if type(lowerGlobal) == "table" and lowerGlobal.hideuser == true then
+        return true
+    end
+
+    return false
+end
+
+local function hiddenName()
+    return "hidden user", "@private"
+end
+
+local function displayInitial(name)
+    name = tostring(name or "?")
+
+    if name == "" then
+        return "?"
+    end
+
+    return string.sub(name, 1, 1)
+end
+
 local function copyTable(source)
     local result = {}
 
@@ -614,6 +641,22 @@ function Polarize:_refreshServices()
             self._httpService = httpService
         end
     end
+end
+
+function Polarize:_getUsername()
+    if userHidden() then
+        return hiddenName()
+    end
+
+    self:_refreshServices()
+
+    local name = "local user"
+
+    if self._players and self._players.LocalPlayer and self._players.LocalPlayer.Name then
+        name = tostring(self._players.LocalPlayer.Name)
+    end
+
+    return name, "@" .. name
 end
 
 function Polarize:_getViewport()
@@ -1137,6 +1180,11 @@ function Window:_createDrawings()
     self.CloseButton = self:_new("Square", { Visible = false })
     self.CloseIconA = self:_new("Line", { Visible = false })
     self.CloseIconB = self:_new("Line", { Visible = false })
+    self.ProfileCard = self:_new("Square", { Visible = false })
+    self.ProfileAvatar = self:_new("Square", { Visible = false })
+    self.ProfileInitial = self:_new("Text", { Visible = false })
+    self.ProfileName = self:_new("Text", { Visible = false })
+    self.ProfileHandle = self:_new("Text", { Visible = false })
 end
 
 function Window:CreateTab(options)
@@ -1245,6 +1293,11 @@ function Window:_render(deltaTime)
     if self.Minimized then
         self:_hideContent()
         safeSet(self.Sidebar, "Visible", false)
+        safeSet(self.ProfileCard, "Visible", false)
+        safeSet(self.ProfileAvatar, "Visible", false)
+        safeSet(self.ProfileInitial, "Visible", false)
+        safeSet(self.ProfileName, "Visible", false)
+        safeSet(self.ProfileHandle, "Visible", false)
         return
     end
 
@@ -1253,9 +1306,27 @@ function Window:_render(deltaTime)
     local sidebarSize = vec2(sidebarWidth - 10, size.Y - 80)
     setBox(self.Sidebar, sidebarPosition, sidebarSize, theme.Sidebar, visible, 14)
 
+    local profileHeight = 54
+    local profilePosition = vec2(sidebarPosition.X + 10, sidebarPosition.Y + sidebarSize.Y - profileHeight - 10)
+    local profileSize = vec2(sidebarSize.X - 20, profileHeight)
+    local profileTop = profilePosition.Y - 10
+    local userName, userHandle = library:_getUsername()
+    local initial = userHidden() and "?" or displayInitial(userName)
+
+    setBox(self.ProfileCard, profilePosition, profileSize, theme.Row, visible, 10)
+    setBox(self.ProfileAvatar, vec2(profilePosition.X + 10, profilePosition.Y + 12), vec2(30, 30), theme.AccentSoft, visible, 15)
+    setText(self.ProfileInitial, initial, vec2(profilePosition.X + 25, profilePosition.Y + 19), theme.Accent, visible, 13, FONT_BOLD, true)
+    setText(self.ProfileName, truncateText(userName, profileSize.X - 54, 12), vec2(profilePosition.X + 50, profilePosition.Y + 11), theme.Text, visible, 12, FONT_BOLD)
+    setText(self.ProfileHandle, truncateText(userHandle, profileSize.X - 54, 11), vec2(profilePosition.X + 50, profilePosition.Y + 29), theme.Subtext, visible, 11, FONT_UI)
+
     local tabY = sidebarPosition.Y + 12
     for index, tab in ipairs(self.Tabs) do
-        tab:_render(index, vec2(sidebarPosition.X + 10, tabY), sidebarSize.X - 20, tab == self.ActiveTab)
+        if tabY + 34 <= profileTop then
+            tab:_render(index, vec2(sidebarPosition.X + 10, tabY), sidebarSize.X - 20, tab == self.ActiveTab)
+        else
+            tab:_hide()
+        end
+
         tabY = tabY + 40
     end
 
@@ -2060,12 +2131,11 @@ function Element:_renderLabel(position, width, visible)
 end
 
 _G.Polarize = Polarize
-_G.MatchaUILib = Polarize
 Polarize.Window = Window
 Polarize.Tab = Tab
 Polarize.Section = Section
 Polarize.Element = Element
 
-if _G.Polarize_AutoRunDemo == true or _G.MatchaUILib_AutoRunDemo == true then
+if _G.Polarize_AutoRunDemo == true then
     Polarize.demo()
 end
