@@ -1,0 +1,306 @@
+# matcha ui lib
+
+a small drawing ui library for matcha. it uses the documented drawing api and keeps everything in one file.
+
+the style is dark, compact, and dashboard-like: sidebar tabs, soft panels, simple rows, purple accents, draggable windows, and small controls.
+
+code names keep their real casing because matcha needs exact function and datatype names.
+
+## files
+
+- `MatchaUILib.lua` loads the library into `_G.MatchaUILib`
+- `Matcha_ExampleUI.lua` is a small example that runs after the library is loaded
+- `Matcha_ExampleUI_Standalone.lua` has the library and example in one file
+- `MatchaUILib_Pasteable_AutoDemo.lua` opens the built-in demo right away
+
+for the easiest test, run:
+
+```lua
+Matcha_ExampleUI_Standalone.lua
+```
+
+## loadstring
+
+load the library:
+
+```lua
+loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/matcha-ui-lib/main/MatchaUILib.lua"))()
+local MatchaUILib = _G.MatchaUILib
+```
+
+load the library and open the built-in demo:
+
+```lua
+_G.MatchaUILib_AutoRunDemo = true
+loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/matcha-ui-lib/main/MatchaUILib.lua"))()
+```
+
+## quick start
+
+if you run the library by itself, it only loads the ui system. it will not show a window until you create one.
+
+```lua
+local MatchaUILib = _G.MatchaUILib
+
+local Library = MatchaUILib.new({
+    Name = "Example",
+    Theme = "Dark",
+    SaveConfig = true,
+    ConfigFolder = "ExampleConfig"
+})
+
+local Window = Library:CreateWindow({
+    Title = "MATCHA",
+    Subtitle = "example ui",
+    Size = Vector2.new(820, 520)
+})
+
+local Main = Window:CreateTab({
+    Name = "Main"
+})
+
+local Section = Main:CreateSection({
+    Name = "Controls"
+})
+
+Section:CreateButton({
+    Name = "Notify",
+    Callback = function()
+        Library:Notify({
+            Title = "hello",
+            Content = "button clicked",
+            Duration = 3
+        })
+    end
+})
+```
+
+## library setup
+
+```lua
+local Library = MatchaUILib.new({
+    Name = "My UI",
+    Theme = "Dark",
+    SaveConfig = true,
+    ConfigFolder = "MyUI"
+})
+```
+
+options:
+
+- `Name` is used for the ui name and config file name
+- `Theme` can be `"Dark"`, `"Emerald"`, or `"Slate"`
+- `SaveConfig` saves control values when it is `true`
+- `ConfigFolder` is the folder inside the matcha workspace
+
+configs are saved as json:
+
+```text
+ConfigFolder/Name.json
+```
+
+## windows
+
+```lua
+local Window = Library:CreateWindow({
+    Title = "Window",
+    Subtitle = "optional subtitle",
+    Size = Vector2.new(820, 520)
+})
+```
+
+windows can be dragged. the top-right buttons hide or minimize the window.
+
+the layout switches to two columns when the content area is wide enough. rows that would draw below the bottom of the window are hidden, because drawing objects do not have a real clipping parent.
+
+## tabs and sections
+
+```lua
+local Tab = Window:CreateTab({
+    Name = "Main"
+})
+
+local Section = Tab:CreateSection({
+    Name = "General"
+})
+```
+
+sections are where controls go.
+
+## button
+
+```lua
+Section:CreateButton({
+    Name = "Click Me",
+    Callback = function()
+        print("clicked")
+    end
+})
+```
+
+## toggle
+
+```lua
+local Toggle = Section:CreateToggle({
+    Name = "Enabled",
+    Flag = "Enabled",
+    Default = false,
+    Callback = function(Value)
+        print(Value)
+    end
+})
+
+Toggle:Set(true)
+print(Toggle:Get())
+```
+
+## slider
+
+```lua
+Section:CreateSlider({
+    Name = "Amount",
+    Flag = "Amount",
+    Min = 0,
+    Max = 100,
+    Default = 50,
+    Increment = 5,
+    Callback = function(Value)
+        print(Value)
+    end
+})
+```
+
+## dropdown
+
+```lua
+Section:CreateDropdown({
+    Name = "Mode",
+    Flag = "Mode",
+    Options = { "Default", "Focused", "Relaxed" },
+    Default = "Default",
+    MultiSelect = false,
+    Callback = function(Value)
+        print(Value)
+    end
+})
+```
+
+multi-select returns a table:
+
+```lua
+Section:CreateDropdown({
+    Name = "Modules",
+    Flag = "Modules",
+    Options = { "Logger", "Overlay", "Notifier" },
+    MultiSelect = true,
+    Callback = function(Values)
+        for Name, Enabled in pairs(Values) do
+            print(Name, Enabled)
+        end
+    end
+})
+```
+
+## textbox
+
+```lua
+Section:CreateTextbox({
+    Name = "Profile",
+    Flag = "Profile",
+    Placeholder = "type here...",
+    Default = "",
+    Callback = function(Text)
+        print(Text)
+    end
+})
+```
+
+the textbox is simple. it uses `iskeypressed`, so it supports basic ascii keys, backspace, enter, and escape. it does not do paste, selection, ime input, or cursor movement.
+
+## keybind
+
+```lua
+Section:CreateKeybind({
+    Name = "Toggle UI",
+    Flag = "ToggleUI",
+    Default = "RightShift",
+    Callback = function()
+        Library:Toggle()
+    end
+})
+```
+
+keybinds use matcha's documented `iskeypressed` function with windows virtual-key codes.
+
+## color picker
+
+```lua
+Section:CreateColorPicker({
+    Name = "Sample Color",
+    Flag = "SampleColor",
+    Default = Color3.fromRGB(147, 112, 255),
+    Callback = function(Color)
+        print(Color.R, Color.G, Color.B)
+    end
+})
+```
+
+this is a palette picker, not a full hsv picker. it stores colors as `{ R, G, B }`.
+
+## labels and paragraphs
+
+```lua
+Section:CreateLabel({
+    Name = "status: ready"
+})
+
+Section:CreateParagraph({
+    Title = "note",
+    Content = "short text blocks fit nicely in compact rows."
+})
+```
+
+## notifications
+
+```lua
+Library:Notify({
+    Title = "saved",
+    Content = "config saved",
+    Duration = 3
+})
+```
+
+## themes
+
+```lua
+Library:SetTheme("Dark")
+Library:SetTheme("Emerald")
+Library:SetTheme("Slate")
+```
+
+## useful methods
+
+```lua
+Library:Toggle()
+Library:SetVisible(true)
+Library:SaveConfigNow()
+Library:LoadConfig()
+Library:Destroy()
+```
+
+controls with saved values support:
+
+```lua
+Element:Set(value)
+Element:Get()
+```
+
+## notes
+
+- `MatchaUILib.lua` publishes `_G.MatchaUILib`
+- this is needed because matcha drops top-level returns from `loadstring`
+- drawing has no real ui tree, so every square/text/line is its own drawing object
+- drawing has no documented text measurement, so text trimming is approximate
+- some matcha builds reject the documented `Text.FontSize` property, so the library does not set it
+- `task.defer` and `task.delay` are documented as no-ops, so the library uses `RenderStepped`
+- `require` does not load workspace files, so the library is meant to be pasted, loaded directly, or bundled into one file
