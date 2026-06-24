@@ -25,7 +25,7 @@ examples/standalone-example.lua
 load the library:
 
 ```lua
-loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/polarize/main/Polarize.lua"))()
+loadstring(httpget("https://github.com/hodvfjcdssdcijjoids-dot/polarize/raw/refs/heads/main/Polarize.lua"))()
 local Polarize = _G.Polarize
 ```
 
@@ -33,14 +33,14 @@ load the library and open the built-in demo:
 
 ```lua
 _G.Polarize_AutoRunDemo = true
-loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/polarize/main/Polarize.lua"))()
+loadstring(httpget("https://github.com/hodvfjcdssdcijjoids-dot/polarize/raw/refs/heads/main/Polarize.lua"))()
 ```
 
 hide the username in the sidebar:
 
 ```lua
 _G.hideuser = true
-loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/polarize/main/Polarize.lua"))()
+loadstring(httpget("https://github.com/hodvfjcdssdcijjoids-dot/polarize/raw/refs/heads/main/Polarize.lua"))()
 ```
 
 ## quick start
