@@ -1,4 +1,4 @@
-# matcha ui lib
+# polarize
 
 a small drawing ui library for matcha. it uses the documented drawing api and keeps everything in one file.
 
@@ -8,15 +8,16 @@ code names keep their real casing because matcha needs exact function and dataty
 
 ## files
 
-- `MatchaUILib.lua` loads the library into `_G.MatchaUILib`
-- `Matcha_ExampleUI.lua` is a small example that runs after the library is loaded
-- `Matcha_ExampleUI_Standalone.lua` has the library and example in one file
-- `MatchaUILib_Pasteable_AutoDemo.lua` opens the built-in demo right away
+- `Polarize.lua` loads the library into `_G.Polarize`
+- `examples/example.lua` is a small example that runs after the library is loaded
+- `examples/standalone-example.lua` has the library and example in one file
+- `loadstring.lua` has the raw github loader
+- `loadstring-demo.lua` opens the built-in demo through the raw loader
 
 for the easiest test, run:
 
 ```lua
-Matcha_ExampleUI_Standalone.lua
+examples/standalone-example.lua
 ```
 
 ## loadstring
@@ -24,15 +25,15 @@ Matcha_ExampleUI_Standalone.lua
 load the library:
 
 ```lua
-loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/matcha-ui-lib/main/MatchaUILib.lua"))()
-local MatchaUILib = _G.MatchaUILib
+loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/polarize/main/Polarize.lua"))()
+local Polarize = _G.Polarize
 ```
 
 load the library and open the built-in demo:
 
 ```lua
-_G.MatchaUILib_AutoRunDemo = true
-loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/matcha-ui-lib/main/MatchaUILib.lua"))()
+_G.Polarize_AutoRunDemo = true
+loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/polarize/main/Polarize.lua"))()
 ```
 
 ## quick start
@@ -40,9 +41,9 @@ loadstring(httpget("https://raw.githubusercontent.com/hodvfjcdssdcijjoids-dot/ma
 if you run the library by itself, it only loads the ui system. it will not show a window until you create one.
 
 ```lua
-local MatchaUILib = _G.MatchaUILib
+local Polarize = _G.Polarize
 
-local Library = MatchaUILib.new({
+local Library = Polarize.new({
     Name = "Example",
     Theme = "Dark",
     SaveConfig = true,
@@ -78,7 +79,7 @@ Section:CreateButton({
 ## library setup
 
 ```lua
-local Library = MatchaUILib.new({
+local Library = Polarize.new({
     Name = "My UI",
     Theme = "Dark",
     SaveConfig = true,
@@ -89,7 +90,7 @@ local Library = MatchaUILib.new({
 options:
 
 - `Name` is used for the ui name and config file name
-- `Theme` can be `"Dark"`, `"Emerald"`, or `"Slate"`
+- `Theme` can be `"Dark"`, `"Emerald"`, `"Slate"`, `"Midnight"`, `"Rose"`, `"Amber"`, `"Aqua"`, or `"Mono"`
 - `SaveConfig` saves control values when it is `true`
 - `ConfigFolder` is the folder inside the matcha workspace
 
@@ -276,6 +277,11 @@ Library:Notify({
 Library:SetTheme("Dark")
 Library:SetTheme("Emerald")
 Library:SetTheme("Slate")
+Library:SetTheme("Midnight")
+Library:SetTheme("Rose")
+Library:SetTheme("Amber")
+Library:SetTheme("Aqua")
+Library:SetTheme("Mono")
 ```
 
 ## useful methods
@@ -297,7 +303,7 @@ Element:Get()
 
 ## notes
 
-- `MatchaUILib.lua` publishes `_G.MatchaUILib`
+- `Polarize.lua` publishes `_G.Polarize`
 - this is needed because matcha drops top-level returns from `loadstring`
 - drawing has no real ui tree, so every square/text/line is its own drawing object
 - drawing has no documented text measurement, so text trimming is approximate

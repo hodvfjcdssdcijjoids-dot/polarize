@@ -1,5 +1,5 @@
-local MatchaUILib = {}
-MatchaUILib.__index = MatchaUILib
+local Polarize = {}
+Polarize.__index = Polarize
 
 local Window = {}
 Window.__index = Window
@@ -37,7 +37,7 @@ local function safeCall(callback, ...)
     if type(callback) == "function" then
         local ok, message = pcall(callback, ...)
         if not ok then
-            warn("[MatchaUILib] callback error:", message)
+            warn("[Polarize] callback error:", message)
         end
     end
 end
@@ -145,7 +145,7 @@ local FONT_UI = Fonts.System or Fonts.UI
 local FONT_BOLD = Fonts.SystemBold or FONT_UI
 local FONT_MONO = Fonts.Monospace or FONT_UI
 
-MatchaUILib.Themes = {
+Polarize.Themes = {
     Dark = {
         Background = rgb(15, 17, 23),
         Window = rgb(20, 22, 29),
@@ -210,6 +210,116 @@ MatchaUILib.Themes = {
         Danger = rgb(248, 102, 122),
         White = rgb(255, 255, 255),
         Black = rgb(4, 6, 10),
+    },
+
+    Midnight = {
+        Background = rgb(8, 11, 19),
+        Window = rgb(13, 18, 30),
+        Sidebar = rgb(16, 22, 36),
+        Panel = rgb(17, 24, 39),
+        PanelLight = rgb(23, 32, 52),
+        Row = rgb(20, 29, 47),
+        RowHover = rgb(27, 39, 63),
+        Stroke = rgb(39, 56, 86),
+        SoftStroke = rgb(28, 42, 66),
+        Text = rgb(238, 245, 255),
+        Subtext = rgb(139, 155, 182),
+        Muted = rgb(80, 96, 126),
+        Accent = rgb(75, 198, 255),
+        AccentDim = rgb(42, 118, 165),
+        AccentSoft = rgb(26, 61, 88),
+        Success = rgb(82, 216, 163),
+        Danger = rgb(248, 105, 130),
+        White = rgb(255, 255, 255),
+        Black = rgb(3, 5, 10),
+    },
+
+    Rose = {
+        Background = rgb(18, 12, 18),
+        Window = rgb(26, 18, 28),
+        Sidebar = rgb(31, 21, 34),
+        Panel = rgb(33, 23, 36),
+        PanelLight = rgb(43, 29, 47),
+        Row = rgb(38, 27, 42),
+        RowHover = rgb(51, 35, 56),
+        Stroke = rgb(71, 49, 78),
+        SoftStroke = rgb(52, 38, 59),
+        Text = rgb(250, 239, 248),
+        Subtext = rgb(178, 146, 172),
+        Muted = rgb(116, 88, 112),
+        Accent = rgb(255, 104, 178),
+        AccentDim = rgb(169, 62, 116),
+        AccentSoft = rgb(89, 38, 66),
+        Success = rgb(91, 216, 150),
+        Danger = rgb(255, 98, 120),
+        White = rgb(255, 255, 255),
+        Black = rgb(8, 4, 8),
+    },
+
+    Amber = {
+        Background = rgb(18, 16, 11),
+        Window = rgb(27, 24, 17),
+        Sidebar = rgb(32, 28, 20),
+        Panel = rgb(34, 30, 21),
+        PanelLight = rgb(45, 39, 27),
+        Row = rgb(40, 35, 25),
+        RowHover = rgb(53, 45, 31),
+        Stroke = rgb(76, 64, 42),
+        SoftStroke = rgb(57, 49, 34),
+        Text = rgb(250, 244, 232),
+        Subtext = rgb(181, 164, 132),
+        Muted = rgb(117, 102, 76),
+        Accent = rgb(255, 190, 84),
+        AccentDim = rgb(170, 116, 45),
+        AccentSoft = rgb(88, 61, 31),
+        Success = rgb(101, 214, 141),
+        Danger = rgb(246, 104, 100),
+        White = rgb(255, 255, 255),
+        Black = rgb(7, 6, 3),
+    },
+
+    Aqua = {
+        Background = rgb(9, 17, 20),
+        Window = rgb(13, 25, 30),
+        Sidebar = rgb(16, 31, 37),
+        Panel = rgb(17, 34, 40),
+        PanelLight = rgb(22, 45, 53),
+        Row = rgb(20, 39, 46),
+        RowHover = rgb(26, 53, 62),
+        Stroke = rgb(39, 76, 86),
+        SoftStroke = rgb(29, 57, 66),
+        Text = rgb(235, 250, 252),
+        Subtext = rgb(137, 177, 184),
+        Muted = rgb(78, 116, 124),
+        Accent = rgb(58, 224, 211),
+        AccentDim = rgb(33, 145, 138),
+        AccentSoft = rgb(24, 79, 77),
+        Success = rgb(86, 219, 153),
+        Danger = rgb(248, 103, 119),
+        White = rgb(255, 255, 255),
+        Black = rgb(3, 7, 8),
+    },
+
+    Mono = {
+        Background = rgb(12, 12, 13),
+        Window = rgb(19, 19, 21),
+        Sidebar = rgb(23, 23, 26),
+        Panel = rgb(25, 25, 28),
+        PanelLight = rgb(34, 34, 38),
+        Row = rgb(30, 30, 34),
+        RowHover = rgb(42, 42, 47),
+        Stroke = rgb(58, 58, 64),
+        SoftStroke = rgb(43, 43, 49),
+        Text = rgb(243, 243, 245),
+        Subtext = rgb(163, 163, 171),
+        Muted = rgb(103, 103, 112),
+        Accent = rgb(218, 218, 224),
+        AccentDim = rgb(136, 136, 145),
+        AccentSoft = rgb(64, 64, 72),
+        Success = rgb(112, 216, 150),
+        Danger = rgb(246, 103, 119),
+        White = rgb(255, 255, 255),
+        Black = rgb(4, 4, 5),
     },
 }
 
@@ -420,11 +530,11 @@ local function hideObjects(list)
     end
 end
 
-function MatchaUILib.new(options)
+function Polarize.new(options)
     options = options or {}
 
-    local self = setmetatable({}, MatchaUILib)
-    self.Name = options.Name or "Matcha UI"
+    local self = setmetatable({}, Polarize)
+    self.Name = options.Name or "Polarize"
     self.SaveConfig = options.SaveConfig == true
     self.ConfigFolder = sanitizeName(options.ConfigFolder or self.Name)
     self.Visible = true
@@ -443,8 +553,8 @@ function MatchaUILib.new(options)
     self.FocusedTextbox = nil
 
     local themeName = options.Theme or "Dark"
-    self.ThemeName = MatchaUILib.Themes[themeName] and themeName or "Dark"
-    self.Theme = copyTable(MatchaUILib.Themes[self.ThemeName])
+    self.ThemeName = Polarize.Themes[themeName] and themeName or "Dark"
+    self.Theme = copyTable(Polarize.Themes[self.ThemeName])
 
     self.Config = {}
     self.ConfigPath = self.ConfigFolder .. "/" .. sanitizeName(self.Name) .. ".json"
@@ -453,12 +563,12 @@ function MatchaUILib.new(options)
     self:LoadConfig()
     self:_startRenderLoop()
 
-    _G.MatchaUILib = MatchaUILib
+    _G.Polarize = Polarize
 
     return self
 end
 
-function MatchaUILib:_refreshServices()
+function Polarize:_refreshServices()
     if not self._players then
         local ok, players = pcall(function()
             return game:GetService("Players")
@@ -506,7 +616,7 @@ function MatchaUILib:_refreshServices()
     end
 end
 
-function MatchaUILib:_getViewport()
+function Polarize:_getViewport()
     self:_refreshServices()
 
     if self._workspace and self._workspace.CurrentCamera then
@@ -519,7 +629,7 @@ function MatchaUILib:_getViewport()
     return vec2(1280, 720)
 end
 
-function MatchaUILib:_startRenderLoop()
+function Polarize:_startRenderLoop()
     self:_refreshServices()
 
     if self._runService and self._runService.RenderStepped then
@@ -540,7 +650,7 @@ function MatchaUILib:_startRenderLoop()
     end
 end
 
-function MatchaUILib:_beginFrame()
+function Polarize:_beginFrame()
     self:_refreshServices()
 
     local x = 0
@@ -563,7 +673,7 @@ function MatchaUILib:_beginFrame()
     self._frameKeys = {}
 end
 
-function MatchaUILib:_endFrame()
+function Polarize:_endFrame()
     self._lastMouseDown = self.MouseDown
 
     for code, down in pairs(self._frameKeys) do
@@ -571,7 +681,7 @@ function MatchaUILib:_endFrame()
     end
 end
 
-function MatchaUILib:_keyDown(code)
+function Polarize:_keyDown(code)
     if not code then
         return false
     end
@@ -589,18 +699,18 @@ function MatchaUILib:_keyDown(code)
     return down
 end
 
-function MatchaUILib:_keyPressed(code)
+function Polarize:_keyPressed(code)
     local down = self:_keyDown(code)
     return down and not self._lastKeys[code]
 end
 
-function MatchaUILib:_shiftDown()
+function Polarize:_shiftDown()
     return self:_keyDown(KEY_CODES.Shift)
         or self:_keyDown(KEY_CODES.LeftShift)
         or self:_keyDown(KEY_CODES.RightShift)
 end
 
-function MatchaUILib:_render(deltaTime)
+function Polarize:_render(deltaTime)
     self:_beginFrame()
 
     for _, window in ipairs(self.Windows) do
@@ -612,7 +722,7 @@ function MatchaUILib:_render(deltaTime)
     self:_endFrame()
 end
 
-function MatchaUILib:_pollGlobalKeybinds()
+function Polarize:_pollGlobalKeybinds()
     for _, element in ipairs(self._keybindElements) do
         if element.SuppressCode then
             if not self:_keyDown(element.SuppressCode) then
@@ -628,7 +738,7 @@ function MatchaUILib:_pollGlobalKeybinds()
     end
 end
 
-function MatchaUILib:_getConfigValue(flag, default)
+function Polarize:_getConfigValue(flag, default)
     if not flag then
         return default
     end
@@ -640,7 +750,7 @@ function MatchaUILib:_getConfigValue(flag, default)
     return default
 end
 
-function MatchaUILib:_setConfigValue(flag, value, saveNow)
+function Polarize:_setConfigValue(flag, value, saveNow)
     if not flag then
         return
     end
@@ -652,7 +762,7 @@ function MatchaUILib:_setConfigValue(flag, value, saveNow)
     end
 end
 
-function MatchaUILib:LoadConfig()
+function Polarize:LoadConfig()
     if not self.SaveConfig then
         return false
     end
@@ -689,7 +799,7 @@ function MatchaUILib:LoadConfig()
     return false
 end
 
-function MatchaUILib:SaveConfigNow()
+function Polarize:SaveConfigNow()
     if not self.SaveConfig then
         return false
     end
@@ -719,26 +829,26 @@ function MatchaUILib:SaveConfigNow()
     return writeOk
 end
 
-function MatchaUILib:SetTheme(themeName)
-    if MatchaUILib.Themes[themeName] then
+function Polarize:SetTheme(themeName)
+    if Polarize.Themes[themeName] then
         self.ThemeName = themeName
-        self.Theme = copyTable(MatchaUILib.Themes[themeName])
+        self.Theme = copyTable(Polarize.Themes[themeName])
     end
 
     return self
 end
 
-function MatchaUILib:SetVisible(visible)
+function Polarize:SetVisible(visible)
     self.Visible = visible == true
     return self
 end
 
-function MatchaUILib:Toggle()
+function Polarize:Toggle()
     self.Visible = not self.Visible
     return self.Visible
 end
 
-function MatchaUILib:Destroy()
+function Polarize:Destroy()
     self.Destroyed = true
 
     for _, object in ipairs(self._drawings) do
@@ -751,7 +861,7 @@ function MatchaUILib:Destroy()
     self._keybindElements = {}
 end
 
-function MatchaUILib:CreateWindow(options)
+function Polarize:CreateWindow(options)
     options = options or {}
 
     local viewport = self:_getViewport()
@@ -780,7 +890,7 @@ function MatchaUILib:CreateWindow(options)
     return window
 end
 
-function MatchaUILib:Notify(options)
+function Polarize:Notify(options)
     options = options or {}
 
     local notification = {
@@ -802,21 +912,21 @@ function MatchaUILib:Notify(options)
     return notification
 end
 
-function MatchaUILib.demo()
-    if _G.MatchaUILibDemo then
+function Polarize.demo()
+    if _G.PolarizeDemo then
         pcall(function()
-            _G.MatchaUILibDemo:Destroy()
+            _G.PolarizeDemo:Destroy()
         end)
     end
 
-    local library = MatchaUILib.new({
+    local library = Polarize.new({
         Name = "Loveup Style Demo",
         Theme = "Dark",
         SaveConfig = true,
         ConfigFolder = "LoveupStyleDemo"
     })
 
-    _G.MatchaUILibDemo = library
+    _G.PolarizeDemo = library
 
     local window = library:CreateWindow({
         Title = "LOVEUP",
@@ -948,7 +1058,7 @@ function MatchaUILib.demo()
     })
 
     config:CreateSection({ Name = "About" }):CreateParagraph({
-        Title = "MatchaUILib",
+        Title = "Polarize",
         Content = "This demo is a visual smoke test for the Drawing-based library."
     })
 
@@ -963,14 +1073,14 @@ function MatchaUILib.demo()
 
     library:Notify({
         Title = "Loaded",
-        Content = "MatchaUILib demo is visible.",
+        Content = "Polarize demo is visible.",
         Duration = 5
     })
 
     return library
 end
 
-function MatchaUILib:_renderNotifications()
+function Polarize:_renderNotifications()
     local theme = self.Theme
     local viewport = self:_getViewport()
     local now = tick()
@@ -1949,25 +2059,25 @@ function Element:_renderLabel(position, width, visible)
     setText(self.Label, truncateText(self.Name, width - 28, 13), vec2(position.X + 14, position.Y + 8), theme.Subtext, visible, 13, FONT_UI)
 end
 
-_G.MatchaUILib = MatchaUILib
-MatchaUILib.Window = Window
-MatchaUILib.Tab = Tab
-MatchaUILib.Section = Section
-MatchaUILib.Element = Element
+_G.Polarize = Polarize
+_G.MatchaUILib = Polarize
+Polarize.Window = Window
+Polarize.Tab = Tab
+Polarize.Section = Section
+Polarize.Element = Element
 
-if _G.MatchaUILib_AutoRunDemo == true then
-    MatchaUILib.demo()
+if _G.Polarize_AutoRunDemo == true or _G.MatchaUILib_AutoRunDemo == true then
+    Polarize.demo()
 end
 
-local MatchaUILib = _G.MatchaUILib
-
+local Polarize = _G.Polarize
 if _G.MatchaExampleUI then
     pcall(function()
         _G.MatchaExampleUI:Destroy()
     end)
 end
 
-local Library = MatchaUILib.new({
+local Library = Polarize.new({
     Name = "Matcha Example",
     Theme = "Dark",
     SaveConfig = true,
@@ -1991,7 +2101,7 @@ local Welcome = HomeTab:CreateSection({ Name = "Welcome" })
 local Status = HomeTab:CreateSection({ Name = "Status" })
 
 Welcome:CreateParagraph({
-    Title = "MatchaUILib",
+    Title = "Polarize",
     Content = "This is a clean example interface using the documented Matcha Drawing API."
 })
 
@@ -2161,7 +2271,7 @@ local Keys = SettingsTab:CreateSection({ Name = "Keybinds" })
 Theme:CreateDropdown({
     Name = "Theme preset",
     Flag = "ThemePreset",
-    Options = { "Dark", "Emerald", "Slate" },
+    Options = { "Dark", "Emerald", "Slate", "Midnight", "Rose", "Amber", "Aqua", "Mono" },
     Default = "Dark",
     Callback = function(Value)
         Library:SetTheme(Value)

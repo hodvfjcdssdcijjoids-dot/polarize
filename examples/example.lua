@@ -1,7 +1,7 @@
-local MatchaUILib = _G.MatchaUILib
+local Polarize = _G.Polarize
 
-if not MatchaUILib then
-    warn("[ExampleUI] Run MatchaUILib.lua before this file.")
+if not Polarize then
+    warn("[ExampleUI] Run Polarize.lua before this file.")
     return
 end
 
@@ -11,7 +11,7 @@ if _G.MatchaExampleUI then
     end)
 end
 
-local Library = MatchaUILib.new({
+local Library = Polarize.new({
     Name = "Matcha Example",
     Theme = "Dark",
     SaveConfig = true,
@@ -35,7 +35,7 @@ local Welcome = HomeTab:CreateSection({ Name = "Welcome" })
 local Status = HomeTab:CreateSection({ Name = "Status" })
 
 Welcome:CreateParagraph({
-    Title = "MatchaUILib",
+    Title = "Polarize",
     Content = "This is a clean example interface using the documented Matcha Drawing API."
 })
 
@@ -205,7 +205,7 @@ local Keys = SettingsTab:CreateSection({ Name = "Keybinds" })
 Theme:CreateDropdown({
     Name = "Theme preset",
     Flag = "ThemePreset",
-    Options = { "Dark", "Emerald", "Slate" },
+    Options = { "Dark", "Emerald", "Slate", "Midnight", "Rose", "Amber", "Aqua", "Mono" },
     Default = "Dark",
     Callback = function(Value)
         Library:SetTheme(Value)
