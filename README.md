@@ -131,6 +131,8 @@ if a tab is taller than the window, drag the small scrollbar on the right side o
 
 the sidebar footer shows the local player's `Name`. set `_G.hideuser = true` before loading polarize to show `hidden user` and `@private` instead.
 
+click the sidebar footer to open the profile stats view. it shows user, handle, position, velocity speed, vertical velocity, health, max health, and place id. direct `WalkSpeed` and `JumpPower` are not used because they are not listed in the matcha docs.
+
 ## tabs and sections
 
 ```lua

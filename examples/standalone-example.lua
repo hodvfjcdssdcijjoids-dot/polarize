@@ -151,6 +151,22 @@ local function formatNumber(value)
     return text
 end
 
+local function formatDecimal(value)
+    if type(value) ~= "number" then
+        return "n/a"
+    end
+
+    return tostring(round(value * 10) / 10)
+end
+
+local function formatVector3(value)
+    if not value then
+        return "n/a"
+    end
+
+    return formatDecimal(value.X) .. ", " .. formatDecimal(value.Y) .. ", " .. formatDecimal(value.Z)
+end
+
 local function colorToTable(color)
     return {
         R = color.R,
@@ -659,6 +675,77 @@ function Polarize:_getUsername()
     return name, "@" .. name
 end
 
+function Polarize:_getProfileStats()
+    self:_refreshServices()
+
+    local userName, userHandle = self:_getUsername()
+    local stats = {
+        User = userName,
+        Handle = userHandle,
+        Position = "n/a",
+        Speed = "n/a",
+        Vertical = "n/a",
+        Health = "n/a",
+        MaxHealth = "n/a",
+        PlaceId = "n/a",
+    }
+
+    if game and game.PlaceId then
+        stats.PlaceId = tostring(game.PlaceId)
+    end
+
+    local player = self._players and self._players.LocalPlayer
+    local character = player and player.Character
+
+    if character then
+        local humanoid = nil
+        pcall(function()
+            humanoid = character:FindFirstChildOfClass("Humanoid")
+        end)
+
+        if humanoid then
+            pcall(function()
+                stats.Health = formatDecimal(humanoid.Health)
+            end)
+            pcall(function()
+                stats.MaxHealth = formatDecimal(humanoid.MaxHealth)
+            end)
+        end
+
+        local part = nil
+        pcall(function()
+            part = character.PrimaryPart
+        end)
+
+        if part then
+            local position = nil
+            local velocity = nil
+
+            pcall(function()
+                position = part.Position
+            end)
+            pcall(function()
+                velocity = part.AssemblyLinearVelocity
+            end)
+
+            if not velocity then
+                pcall(function()
+                    velocity = part.Velocity
+                end)
+            end
+
+            stats.Position = formatVector3(position)
+
+            if velocity then
+                stats.Speed = formatDecimal(velocity.Magnitude)
+                stats.Vertical = formatDecimal(velocity.Y)
+            end
+        end
+    end
+
+    return stats
+end
+
 function Polarize:_getViewport()
     self:_refreshServices()
 
@@ -921,6 +1008,7 @@ function Polarize:CreateWindow(options)
         Size = size,
         Position = position,
         Minimized = false,
+        ProfileOpen = false,
         Dragging = false,
         DragOffset = vec2(0, 0),
         Tabs = {},
@@ -1187,6 +1275,19 @@ function Window:_createDrawings()
     self.ProfileInitial = self:_new("Text", { Visible = false, ZIndex = 22 })
     self.ProfileName = self:_new("Text", { Visible = false, ZIndex = 23 })
     self.ProfileHandle = self:_new("Text", { Visible = false, ZIndex = 23 })
+    self.ProfileStatsPanel = self:_new("Square", { Visible = false })
+    self.ProfileStatsAccent = self:_new("Square", { Visible = false })
+    self.ProfileStatsTitle = self:_new("Text", { Visible = false })
+    self.ProfileStatsHint = self:_new("Text", { Visible = false })
+    self.ProfileStatsRows = {}
+
+    for index = 1, 8 do
+        self.ProfileStatsRows[index] = {
+            Background = self:_new("Square", { Visible = false }),
+            Label = self:_new("Text", { Visible = false }),
+            Value = self:_new("Text", { Visible = false }),
+        }
+    end
 end
 
 function Window:CreateTab(options)
@@ -1215,6 +1316,7 @@ end
 
 function Window:SetActiveTab(tab)
     self.ActiveTab = tab
+    self.ProfileOpen = false
     return self
 end
 
@@ -1225,6 +1327,59 @@ function Window:_hideContent()
         for _, section in ipairs(tab.Sections) do
             section:_hide()
         end
+    end
+end
+
+function Window:_hideProfileStats()
+    safeSet(self.ProfileStatsPanel, "Visible", false)
+    safeSet(self.ProfileStatsAccent, "Visible", false)
+    safeSet(self.ProfileStatsTitle, "Visible", false)
+    safeSet(self.ProfileStatsHint, "Visible", false)
+
+    for _, row in ipairs(self.ProfileStatsRows or {}) do
+        safeSet(row.Background, "Visible", false)
+        safeSet(row.Label, "Visible", false)
+        safeSet(row.Value, "Visible", false)
+    end
+end
+
+function Window:_renderProfileStats(position, size, visible)
+    local theme = self.Library.Theme
+    local stats = self.Library:_getProfileStats()
+    local rows = {
+        { "user", stats.User },
+        { "handle", stats.Handle },
+        { "position", stats.Position },
+        { "speed", stats.Speed },
+        { "vertical vel", stats.Vertical },
+        { "health", stats.Health },
+        { "max health", stats.MaxHealth },
+        { "place id", stats.PlaceId },
+    }
+
+    setBox(self.ProfileStatsPanel, position, size, theme.Panel, visible, 12)
+    setBox(self.ProfileStatsAccent, vec2(position.X + 14, position.Y + 17), vec2(7, 7), theme.Accent, visible, 4)
+    setText(self.ProfileStatsTitle, "profile stats", vec2(position.X + 28, position.Y + 11), theme.Text, visible, 14, FONT_BOLD)
+    setText(self.ProfileStatsHint, "click the profile card again to close", vec2(position.X + 28, position.Y + 34), theme.Subtext, visible, 12, FONT_UI)
+
+    local rowY = position.Y + 66
+    local rowHeight = 36
+
+    for index, row in ipairs(self.ProfileStatsRows) do
+        local data = rows[index]
+        local rowVisible = visible and data ~= nil and rowY + rowHeight <= position.Y + size.Y - 10
+
+        if data then
+            setBox(row.Background, vec2(position.X + 12, rowY), vec2(size.X - 24, rowHeight), theme.Row, rowVisible, 8)
+            setText(row.Label, data[1], vec2(position.X + 24, rowY + 10), theme.Subtext, rowVisible, 12, FONT_UI)
+            setText(row.Value, truncateText(data[2], size.X - 170, 12), vec2(position.X + 152, rowY + 10), theme.Text, rowVisible, 12, FONT_BOLD)
+        else
+            safeSet(row.Background, "Visible", false)
+            safeSet(row.Label, "Visible", false)
+            safeSet(row.Value, "Visible", false)
+        end
+
+        rowY = rowY + rowHeight + 8
     end
 end
 
@@ -1304,6 +1459,7 @@ function Window:_render(deltaTime)
         safeSet(self.ProfileInitial, "Visible", false)
         safeSet(self.ProfileName, "Visible", false)
         safeSet(self.ProfileHandle, "Visible", false)
+        self:_hideProfileStats()
         return
     end
 
@@ -1318,8 +1474,14 @@ function Window:_render(deltaTime)
     local profileTop = profilePosition.Y - 10
     local userName, userHandle = library:_getUsername()
     local initial = userHidden() and "?" or displayInitial(userName)
+    local profileHovered = pointInRect(library.MousePosition, profilePosition, profileSize)
 
-    setBox(self.ProfileCard, profilePosition, profileSize, theme.Row, visible, 10)
+    if library.MousePressed and profileHovered then
+        self.ProfileOpen = not self.ProfileOpen
+        self.ScrollDragging = false
+    end
+
+    setBox(self.ProfileCard, profilePosition, profileSize, self.ProfileOpen and theme.PanelLight or (profileHovered and theme.RowHover or theme.Row), visible, 10)
     setBox(self.ProfileAvatar, vec2(profilePosition.X + 10, profilePosition.Y + 12), vec2(30, 30), theme.AccentSoft, visible, 15)
     setText(self.ProfileInitial, initial, vec2(profilePosition.X + 25, profilePosition.Y + 18), theme.Accent, visible, 13, FONT_BOLD, true)
     setText(self.ProfileName, truncateText(userName, profileSize.X - 54, 12), vec2(profilePosition.X + 50, profilePosition.Y + 11), theme.Text, visible, 12, FONT_BOLD)
@@ -1347,6 +1509,22 @@ function Window:_render(deltaTime)
     local activeTab = self.ActiveTab
     local layouts = {}
     local yOffsets = { 0, 0 }
+
+    if self.ProfileOpen then
+        for _, tab in ipairs(self.Tabs) do
+            for _, section in ipairs(tab.Sections) do
+                section:_hide()
+            end
+        end
+
+        self.ScrollDragging = false
+        safeSet(self.ScrollTrack, "Visible", false)
+        safeSet(self.ScrollThumb, "Visible", false)
+        self:_renderProfileStats(vec2(contentX, contentY), vec2(contentW, viewHeight), true)
+        return
+    else
+        self:_hideProfileStats()
+    end
 
     if activeTab then
         for _, section in ipairs(activeTab.Sections) do
