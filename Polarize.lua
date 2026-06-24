@@ -551,6 +551,21 @@ local function setLine(object, from, to, color, visible, thickness)
     safeSet(object, "Thickness", thickness or 2)
 end
 
+local function setImage(object, data, position, size, visible, rounding)
+    if data then
+        safeSet(object, "Data", data)
+    end
+
+    safeSet(object, "Position", position)
+    safeSet(object, "Size", size)
+    safeSet(object, "Visible", visible)
+    safeSet(object, "Transparency", 1)
+
+    if rounding then
+        safeSet(object, "Rounding", rounding)
+    end
+end
+
 local function hideObjects(list)
     for _, object in ipairs(list or {}) do
         safeSet(object, "Visible", false)
@@ -578,6 +593,9 @@ function Polarize.new(options)
     self.MousePressed = false
     self.MouseReleased = false
     self.FocusedTextbox = nil
+    self.ProfileImageData = nil
+    self.ProfileImageTried = false
+    self.ProfileImageUser = nil
 
     local themeName = options.Theme or "Dark"
     self.ThemeName = Polarize.Themes[themeName] and themeName or "Dark"
@@ -588,6 +606,7 @@ function Polarize.new(options)
 
     self:_refreshServices()
     self:LoadConfig()
+    self:_startProfileImageFetch()
     self:_startRenderLoop()
 
     _G.Polarize = Polarize
@@ -657,6 +676,86 @@ function Polarize:_getUsername()
     end
 
     return name, "@" .. name
+end
+
+function Polarize:_requestProfileImage()
+    if self.ProfileImageTried or userHidden() then
+        return
+    end
+
+    self.ProfileImageTried = true
+    self:_refreshServices()
+
+    if not self._httpService or not self._players or not self._players.LocalPlayer then
+        return
+    end
+
+    local username = self._players.LocalPlayer.Name
+    if not username or username == "" then
+        return
+    end
+
+    local bodyOk, body = pcall(function()
+        return self._httpService:JSONEncode({
+            usernames = { username },
+            excludeBannedUsers = false,
+        })
+    end)
+
+    if not bodyOk then
+        return
+    end
+
+    local usersRequestOk, usersRaw = pcall(function()
+        return httppost("https://users.roblox.com/v1/usernames/users", body, "application/json")
+    end)
+
+    if not usersRequestOk or usersRaw == "" then
+        return
+    end
+
+    local usersOk, users = pcall(function()
+        return self._httpService:JSONDecode(usersRaw)
+    end)
+
+    if not usersOk or type(users) ~= "table" or type(users.data) ~= "table" or not users.data[1] or not users.data[1].id then
+        return
+    end
+
+    local userId = tostring(users.data[1].id)
+    local thumbRequestOk, thumbRaw = pcall(function()
+        return httpget("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=" .. userId .. "&size=48x48&format=Png&isCircular=true")
+    end)
+
+    if not thumbRequestOk or thumbRaw == "" then
+        return
+    end
+
+    local thumbOk, thumb = pcall(function()
+        return self._httpService:JSONDecode(thumbRaw)
+    end)
+
+    if not thumbOk or type(thumb) ~= "table" or type(thumb.data) ~= "table" or not thumb.data[1] or not thumb.data[1].imageUrl then
+        return
+    end
+
+    local imageRequestOk, imageData = pcall(function()
+        return httpget(tostring(thumb.data[1].imageUrl))
+    end)
+
+    if not imageRequestOk or imageData == "" then
+        return
+    end
+
+    self.ProfileImageData = imageData
+    self.ProfileImageUser = username
+end
+
+function Polarize:_startProfileImageFetch()
+    task.spawn(function()
+        task.wait(0.1)
+        self:_requestProfileImage()
+    end)
 end
 
 function Polarize:_getViewport()
@@ -1180,8 +1279,11 @@ function Window:_createDrawings()
     self.CloseButton = self:_new("Square", { Visible = false })
     self.CloseIconA = self:_new("Line", { Visible = false })
     self.CloseIconB = self:_new("Line", { Visible = false })
+    self.ScrollTrack = self:_new("Square", { Visible = false })
+    self.ScrollThumb = self:_new("Square", { Visible = false })
     self.ProfileCard = self:_new("Square", { Visible = false })
     self.ProfileAvatar = self:_new("Square", { Visible = false })
+    self.ProfileImage = self:_new("Image", { Visible = false })
     self.ProfileInitial = self:_new("Text", { Visible = false })
     self.ProfileName = self:_new("Text", { Visible = false })
     self.ProfileHandle = self:_new("Text", { Visible = false })
@@ -1196,6 +1298,8 @@ function Window:CreateTab(options)
         Name = options.Name or "Tab",
         Icon = options.Icon,
         Sections = {},
+        Scroll = 0,
+        MaxScroll = 0,
         Objects = {},
     }, Tab)
 
@@ -1293,8 +1397,11 @@ function Window:_render(deltaTime)
     if self.Minimized then
         self:_hideContent()
         safeSet(self.Sidebar, "Visible", false)
+        safeSet(self.ScrollTrack, "Visible", false)
+        safeSet(self.ScrollThumb, "Visible", false)
         safeSet(self.ProfileCard, "Visible", false)
         safeSet(self.ProfileAvatar, "Visible", false)
+        safeSet(self.ProfileImage, "Visible", false)
         safeSet(self.ProfileInitial, "Visible", false)
         safeSet(self.ProfileName, "Visible", false)
         safeSet(self.ProfileHandle, "Visible", false)
@@ -1312,10 +1419,12 @@ function Window:_render(deltaTime)
     local profileTop = profilePosition.Y - 10
     local userName, userHandle = library:_getUsername()
     local initial = userHidden() and "?" or displayInitial(userName)
+    local showImage = visible and not userHidden() and library.ProfileImageData ~= nil
 
     setBox(self.ProfileCard, profilePosition, profileSize, theme.Row, visible, 10)
     setBox(self.ProfileAvatar, vec2(profilePosition.X + 10, profilePosition.Y + 12), vec2(30, 30), theme.AccentSoft, visible, 15)
-    setText(self.ProfileInitial, initial, vec2(profilePosition.X + 25, profilePosition.Y + 19), theme.Accent, visible, 13, FONT_BOLD, true)
+    setImage(self.ProfileImage, library.ProfileImageData, vec2(profilePosition.X + 10, profilePosition.Y + 12), vec2(30, 30), showImage, 15)
+    setText(self.ProfileInitial, initial, vec2(profilePosition.X + 25, profilePosition.Y + 19), theme.Accent, visible and not showImage, 13, FONT_BOLD, true)
     setText(self.ProfileName, truncateText(userName, profileSize.X - 54, 12), vec2(profilePosition.X + 50, profilePosition.Y + 11), theme.Text, visible, 12, FONT_BOLD)
     setText(self.ProfileHandle, truncateText(userHandle, profileSize.X - 54, 11), vec2(profilePosition.X + 50, profilePosition.Y + 29), theme.Subtext, visible, 11, FONT_UI)
 
@@ -1332,29 +1441,99 @@ function Window:_render(deltaTime)
 
     local contentX = position.X + sidebarWidth + 18
     local contentY = position.Y + 76
-    local contentW = size.X - sidebarWidth - 30
+    local contentW = size.X - sidebarWidth - 42
     local contentBottom = position.Y + size.Y - 12
+    local viewHeight = contentBottom - contentY
     local columnCount = contentW >= 500 and 2 or 1
     local gap = 12
     local columnW = columnCount == 2 and floor((contentW - gap) / 2) or contentW
-    local yOffsets = { contentY, contentY }
+    local activeTab = self.ActiveTab
+    local layouts = {}
+    local yOffsets = { 0, 0 }
+
+    if activeTab then
+        for _, section in ipairs(activeTab.Sections) do
+            local column = 1
+            if columnCount == 2 then
+                column = yOffsets[1] <= yOffsets[2] and 1 or 2
+            end
+
+            local height = section:_getHeight()
+            table.insert(layouts, {
+                Section = section,
+                Column = column,
+                Offset = yOffsets[column],
+                Height = height,
+            })
+            yOffsets[column] = yOffsets[column] + height + gap
+        end
+    end
+
+    local contentHeight = max(yOffsets[1], yOffsets[2]) - gap
+    if contentHeight < 0 then
+        contentHeight = 0
+    end
+
+    if activeTab then
+        activeTab.MaxScroll = max(0, contentHeight - viewHeight)
+        activeTab.Scroll = clamp(activeTab.Scroll or 0, 0, activeTab.MaxScroll)
+    end
+
+    local hasScroll = activeTab and activeTab.MaxScroll > 0
+    local trackPosition = vec2(position.X + size.X - 20, contentY)
+    local trackSize = vec2(6, viewHeight)
+
+    if hasScroll then
+        local thumbHeight = max(34, viewHeight * (viewHeight / contentHeight))
+        local thumbRange = max(1, viewHeight - thumbHeight)
+        local thumbY = contentY + (activeTab.Scroll / activeTab.MaxScroll) * thumbRange
+        local thumbPosition = vec2(trackPosition.X, thumbY)
+        local thumbSize = vec2(trackSize.X, thumbHeight)
+        local thumbHovered = pointInRect(library.MousePosition, thumbPosition, thumbSize)
+        local trackHovered = pointInRect(library.MousePosition, trackPosition, trackSize)
+
+        if library.MousePressed and thumbHovered then
+            self.ScrollDragging = true
+            self.ScrollDragOffset = library.MousePosition.Y - thumbY
+        elseif library.MousePressed and trackHovered then
+            local alpha = clamp((library.MousePosition.Y - contentY - (thumbHeight / 2)) / thumbRange, 0, 1)
+            activeTab.Scroll = activeTab.MaxScroll * alpha
+            self.ScrollDragging = true
+            self.ScrollDragOffset = thumbHeight / 2
+        end
+
+        if self.ScrollDragging then
+            if library.MouseDown then
+                local alpha = clamp((library.MousePosition.Y - contentY - (self.ScrollDragOffset or 0)) / thumbRange, 0, 1)
+                activeTab.Scroll = activeTab.MaxScroll * alpha
+                thumbY = contentY + alpha * thumbRange
+                thumbPosition = vec2(trackPosition.X, thumbY)
+            else
+                self.ScrollDragging = false
+            end
+        end
+
+        setBox(self.ScrollTrack, trackPosition, trackSize, theme.Panel, visible, 3)
+        setBox(self.ScrollThumb, thumbPosition, thumbSize, theme.AccentSoft, visible, 3)
+    else
+        self.ScrollDragging = false
+        safeSet(self.ScrollTrack, "Visible", false)
+        safeSet(self.ScrollThumb, "Visible", false)
+    end
 
     for _, tab in ipairs(self.Tabs) do
-        if tab == self.ActiveTab then
-            for sectionIndex, section in ipairs(tab.Sections) do
-                local column = 1
-                if columnCount == 2 then
-                    column = yOffsets[1] <= yOffsets[2] and 1 or 2
-                end
-
-                local x = contentX + ((column - 1) * (columnW + gap))
-                local height = section:_render(vec2(x, yOffsets[column]), columnW, true, contentBottom)
-                yOffsets[column] = yOffsets[column] + height + gap
-            end
-        else
+        if tab ~= activeTab then
             for _, section in ipairs(tab.Sections) do
                 section:_hide()
             end
+        end
+    end
+
+    if activeTab then
+        for _, layout in ipairs(layouts) do
+            local x = contentX + ((layout.Column - 1) * (columnW + gap))
+            local y = contentY + layout.Offset - activeTab.Scroll
+            layout.Section:_render(vec2(x, y), columnW, true, contentY, contentBottom)
         end
     end
 end
@@ -1428,8 +1607,7 @@ function Section:_hide()
     end
 end
 
-function Section:_render(position, width, visible, bottomY)
-    local theme = self.Library.Theme
+function Section:_getHeight()
     local height = 44
 
     for _, element in ipairs(self.Elements) do
@@ -1440,24 +1618,33 @@ function Section:_render(position, width, visible, bottomY)
         height = height + 4
     end
 
+    return height
+end
+
+function Section:_render(position, width, visible, topY, bottomY)
+    local theme = self.Library.Theme
+    local height = self:_getHeight()
+    topY = topY or position.Y
     bottomY = bottomY or (position.Y + height)
 
-    if position.Y >= bottomY then
+    if position.Y >= bottomY or position.Y + height <= topY then
         self:_hide()
         return height
     end
 
-    local visibleHeight = clamp(bottomY - position.Y, 0, height)
-    local headerVisible = visible and visibleHeight >= 34
+    local clippedTop = max(position.Y, topY)
+    local clippedBottom = min(position.Y + height, bottomY)
+    local visibleHeight = clamp(clippedBottom - clippedTop, 0, height)
+    local headerVisible = visible and position.Y >= topY and position.Y + 34 <= bottomY
 
-    setBox(self.Background, position, vec2(width, visibleHeight), theme.Panel, visible and visibleHeight > 0, 12)
+    setBox(self.Background, vec2(position.X, clippedTop), vec2(width, visibleHeight), theme.Panel, visible and visibleHeight > 0, 12)
     setBox(self.Icon, vec2(position.X + 12, position.Y + 15), vec2(7, 7), theme.Accent, headerVisible, 3)
     setText(self.Title, truncateText(self.Name, width - 36, 13), vec2(position.X + 26, position.Y + 10), theme.Subtext, headerVisible, 13, FONT_BOLD)
 
     local y = position.Y + 34
     for _, element in ipairs(self.Elements) do
         local elementHeight = element:_getHeight()
-        local elementVisible = visible and (y + elementHeight <= bottomY)
+        local elementVisible = visible and y >= topY and (y + elementHeight <= bottomY)
 
         if elementVisible then
             element:_render(vec2(position.X + 10, y), width - 20, true)
